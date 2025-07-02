@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:ppe_mobile/screens/home_screen.dart';
 import 'package:ppe_mobile/screens/login.dart';
 import 'package:ppe_mobile/screens/signup.dart';
-
 import 'package:ppe_mobile/services/auth_service.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
@@ -16,15 +16,35 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: FutureBuilder<String?>(
-        future: AuthService.getToken(),
+      title: 'Gestion de Communauté',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        primaryColor: const Color(0xff007BFF),
+        scaffoldBackgroundColor: Colors.white,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: IconThemeData(color: Color(0xff007BFF)),
+          titleTextStyle: TextStyle(
+            color: Colors.black,
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      home: FutureBuilder<bool>(
+        future: AuthService.isLoggedIn(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xff007BFF)),
+                ),
+              ),
             );
           } else {
-            return snapshot.data != null
+            return snapshot.data == true
                 ? const HomeScreen()
                 : const HomePage();
           }
@@ -86,12 +106,17 @@ class HomePage extends StatelessWidget {
                         Navigator.pushNamed(context, '/login');
                       },
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         side: const BorderSide(color: Colors.black),
                       ),
                       child: const Text(
                         "Connexion",
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -108,12 +133,18 @@ class HomePage extends StatelessWidget {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xff007BFF),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         elevation: 5,
                       ),
                       child: const Text(
                         "Inscription",
-                        style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
