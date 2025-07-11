@@ -8,9 +8,11 @@ import 'login.dart';
 import 'notification.dart';
 import '../services/auth_service.dart';
 import '../services/signalement_service.dart';
+import '../models/user.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final User user;
+  const HomeScreen({Key? key, required this.user}) : super(key: key);
 
   @override
   _HomeScreenState createState() => _HomeScreenState();
@@ -18,10 +20,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  bool _isSideBarOpen = false;
-  final int _selectedIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  int _selectedIndex = 0;
+  bool _isSideBarOpen = false;
+  AnimationController? _animationController;
 
   @override
   void initState() {
@@ -34,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
-    _animationController.dispose();
+    _animationController?.dispose();
     super.dispose();
   }
 
@@ -42,9 +44,9 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() {
       _isSideBarOpen = !_isSideBarOpen;
       if (_isSideBarOpen) {
-        _animationController.forward();
+        _animationController?.forward();
       } else {
-        _animationController.reverse();
+        _animationController?.reverse();
       }
     });
   }

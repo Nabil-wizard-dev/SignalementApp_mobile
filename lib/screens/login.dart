@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:ppe_mobile/screens/signup.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
+import '../models/user.dart';
+import '../ouvrier/screens/home.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -34,34 +36,87 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (result['success']) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Connexion réussie !'),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+        print('✅ Connexion réussie');
+        print('📊 Données reçues : ${result['data']}');
+        print('👤 Rôle : ${result['role']}');
 
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        // Récupérer les informations complètes de l'utilisateur
+        try {
+          final userInfo = await AuthService.getCurrentUserInfo();
+          if (userInfo != null) {
+            print('👤 Informations complètes récupérées : $userInfo');
+            final user = User.fromJson(userInfo);
+
+            if (user.role == 'CITOYEN') {
+              print('🏠 Redirection vers l\'écran citoyen');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+              );
+            } else if (user.role == 'OUVRIER') {
+              print('🔧 Redirection vers l\'écran ouvrier');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder:
+                      (_) => OuvrierHomeScreen(
+                        ouvrierId: user.trackingId ?? user.email,
+                      ),
+                ),
+              );
+            } else {
+              print('❌ Rôle non reconnu : ${user.role}');
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Rôle inconnu ou non autorisé : ${user.role}'),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+          } else {
+            // Fallback avec les données de base
+            final userData = result['data'] as Map<String, dynamic>;
+            final user = User.fromJson(userData);
+
+            if (user.role == 'CITOYEN') {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+              );
+            } else if (user.role == 'OUVRIER') {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => OuvrierHomeScreen(ouvrierId: user.email),
+                ),
+              );
+            }
+          }
+        } catch (e) {
+          print(
+            '❌ Erreur lors de la récupération des informations utilisateur : $e',
+          );
+          // Fallback avec les données de base
+          final userData = result['data'] as Map<String, dynamic>;
+          final user = User.fromJson(userData);
+
+          if (user.role == 'CITOYEN') {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+            );
+          } else if (user.role == 'OUVRIER') {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OuvrierHomeScreen(ouvrierId: user.email),
+              ),
+            );
+          }
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result['message'] ?? 'Email ou mot de passe incorrect',
-            ),
-            backgroundColor: Colors.red.shade400,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+          SnackBar(content: Text(result['message'] ?? 'Erreur de connexion')),
         );
       }
     } catch (e) {

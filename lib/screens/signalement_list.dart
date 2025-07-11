@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/signalement_service.dart';
+import '../models/signalement.dart';
 import 'signalement.dart';
+import 'signalement_detail.dart';
 
 class SignalementListPage extends StatefulWidget {
   const SignalementListPage({super.key});
@@ -40,25 +42,34 @@ class _SignalementListPageState extends State<SignalementListPage> {
       Map<String, dynamic> result;
 
       if (_selectedFilter == 'Tous') {
+        print('Chargement de tous les signalements...');
         result = await SignalementService.getSignalements();
       } else {
+        print('Chargement des signalements avec filtre: $_selectedFilter');
         result = await SignalementService.getSignalementsByStatut(
           _selectedFilter,
         );
       }
 
+      print('Résultat du chargement: $result');
+
       if (result['success']) {
+        print(
+          'Nombre de signalements récupérés: ${result['data']?.length ?? 0}',
+        );
         setState(() {
           _signalements = result['data'] ?? [];
           _isLoading = false;
         });
       } else {
+        print('Erreur lors du chargement: ${result['message']}');
         setState(() {
           _errorMessage = result['message'] ?? 'Erreur lors du chargement';
           _isLoading = false;
         });
       }
     } catch (e) {
+      print('Exception lors du chargement: $e');
       setState(() {
         _errorMessage = 'Erreur: $e';
         _isLoading = false;
@@ -76,47 +87,38 @@ class _SignalementListPageState extends State<SignalementListPage> {
   }
 
   Color _getStatusColor(String status) {
-    switch (status) {
-      case 'EN_ATTENTE':
-        return Colors.orange;
-      case 'EN_COURS':
-        return Colors.blue;
-      case 'TRAITE':
-        return Colors.green;
-      case 'REJETE':
-        return Colors.red;
-      case 'ARCHIVE':
-        return Colors.grey;
-      default:
-        return Colors.grey;
+    try {
+      final statut = StatutSignalement.values.firstWhere(
+        (e) => e.value == status,
+        orElse: () => StatutSignalement.EN_ATTENTE,
+      );
+      return Color(int.parse(statut.color.replaceAll('#', '0xFF')));
+    } catch (e) {
+      return Colors.grey;
     }
   }
 
   String _getStatusText(String status) {
-    switch (status) {
-      case 'EN_ATTENTE':
-        return 'En attente';
-      case 'EN_COURS':
-        return 'En cours';
-      case 'TRAITE':
-        return 'Traité';
-      case 'REJETE':
-        return 'Rejeté';
-      case 'ARCHIVE':
-        return 'Archivé';
-      default:
-        return status;
+    try {
+      final statut = StatutSignalement.values.firstWhere(
+        (e) => e.value == status,
+        orElse: () => StatutSignalement.EN_ATTENTE,
+      );
+      return statut.displayName;
+    } catch (e) {
+      return status;
     }
   }
 
   String _getTypeServiceText(String typeService) {
-    switch (typeService) {
-      case 'SERVICE_HYGIENE':
-        return 'Service d\'Hygiène';
-      case 'SERVICE_MUNICIPAL':
-        return 'Service Municipal';
-      default:
-        return typeService;
+    try {
+      final type = TypeService.values.firstWhere(
+        (e) => e.value == typeService,
+        orElse: () => TypeService.SERVICE_MUNICIPAL,
+      );
+      return type.displayName;
+    } catch (e) {
+      return typeService;
     }
   }
 
@@ -262,103 +264,119 @@ class _SignalementListPageState extends State<SignalementListPage> {
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    signalement['titre'] ?? 'Sans titre',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) => SignalementDetailPage(
+                    signalementId:
+                        signalement['trackingId'] ?? signalement['id'] ?? '',
+                    signalementData: signalement,
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _getStatusColor(
-                      signalement['statut'] ?? 'EN_ATTENTE',
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _getStatusText(signalement['statut'] ?? 'EN_ATTENTE'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              signalement['description'] ?? 'Aucune description',
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(Icons.category, size: 16, color: Colors.grey[600]),
-                const SizedBox(width: 4),
-                Text(
-                  _getTypeServiceText(signalement['typeService'] ?? ''),
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                ),
-                const Spacer(),
-                Icon(Icons.location_on, size: 16, color: Colors.grey[600]),
-                const SizedBox(width: 4),
-                Text(
-                  signalement['code'] ?? 'Adresse non spécifiée',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.calendar_today, size: 16, color: Colors.grey[600]),
-                const SizedBox(width: 4),
-                Text(
-                  'Créé le ${_formatDate(signalement['dateCreation'])}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                ),
-                const Spacer(),
-                if (signalement['priorite'] != null)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.priority_high,
-                        size: 16,
-                        color: _getPriorityColor(signalement['priorite']),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      signalement['titre'] ?? 'Sans titre',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Priorité ${signalement['priorite']}',
-                        style: TextStyle(
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _getStatusColor(
+                        signalement['statut'] ?? 'EN_ATTENTE',
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _getStatusText(signalement['statut'] ?? 'EN_ATTENTE'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                signalement['description'] ?? 'Aucune description',
+                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.category, size: 16, color: Colors.grey[600]),
+                  const SizedBox(width: 4),
+                  Text(
+                    _getTypeServiceText(signalement['typeService'] ?? ''),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.location_on, size: 16, color: Colors.grey[600]),
+                  const SizedBox(width: 4),
+                  Text(
+                    signalement['code'] ?? 'Adresse non spécifiée',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.calendar_today, size: 16, color: Colors.grey[600]),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Créé le ${_formatDate(signalement['dateCreation'])}',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                  ),
+                  const Spacer(),
+                  if (signalement['priorite'] != null)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.priority_high,
+                          size: 16,
                           color: _getPriorityColor(signalement['priorite']),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
                         ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
+                        const SizedBox(width: 4),
+                        Text(
+                          'Priorité ${signalement['priorite']}',
+                          style: TextStyle(
+                            color: _getPriorityColor(signalement['priorite']),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

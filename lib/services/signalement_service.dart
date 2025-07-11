@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'auth_service.dart';
 
 class SignalementService {
@@ -69,6 +70,13 @@ class SignalementService {
           headers: headers,
           body: body != null ? jsonEncode(body) : null,
         );
+      case 'PATCH':
+        headers['Content-Type'] = 'application/json; charset=UTF-8';
+        return await http.patch(
+          uri,
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        );
       case 'DELETE':
         return await http.delete(uri, headers: headers);
       default:
@@ -80,7 +88,7 @@ class SignalementService {
   static Future<Map<String, dynamic>> getSignalements() async {
     try {
       final response = await _authenticatedRequest(
-        endpoint: '/signalements',
+        endpoint: '/signalements/all',
         method: 'GET',
       );
 
@@ -89,7 +97,36 @@ class SignalementService {
           return {'success': true, 'data': []};
         }
         try {
-          return {'success': true, 'data': json.decode(response.body)};
+          final responseData = json.decode(response.body);
+          if (responseData is Map<String, dynamic>) {
+            // Le backend retourne "error": true/false au lieu de "success"
+            if (responseData['error'] != null) {
+              final isSuccess = responseData['error'] == false;
+              return {
+                'success': isSuccess,
+                'message':
+                    responseData['message'] ??
+                    (isSuccess ? 'Opération réussie' : 'Erreur'),
+                'data': responseData['data'],
+              };
+            } else if (responseData['success'] != null) {
+              return responseData;
+            } else {
+              return {
+                'success': false,
+                'message': 'Format de réponse inattendu',
+                'raw': response.body,
+              };
+            }
+          } else if (responseData is List) {
+            return {'success': true, 'data': responseData};
+          } else {
+            return {
+              'success': false,
+              'message': 'Format de réponse inattendu',
+              'raw': response.body,
+            };
+          }
         } catch (e) {
           return {
             'success': false,
@@ -109,60 +146,226 @@ class SignalementService {
     }
   }
 
-  // Créer un nouveau signalement
+  // Récupérer les signalements par ouvrier
+  static Future<Map<String, dynamic>> getSignalementsByOuvrier(
+    String ouvrierId,
+  ) async {
+    try {
+      final response = await _authenticatedRequest(
+        endpoint: '/signalements/allByOuvrier?id=$ouvrierId',
+        method: 'GET',
+      );
+
+      if (response.statusCode == 200) {
+        if (response.body.isEmpty) {
+          return {'success': true, 'data': []};
+        }
+        try {
+          final responseData = json.decode(response.body);
+          if (responseData is Map<String, dynamic>) {
+            // Le backend retourne "error": true/false au lieu de "success"
+            if (responseData['error'] != null) {
+              final isSuccess = responseData['error'] == false;
+              return {
+                'success': isSuccess,
+                'message':
+                    responseData['message'] ??
+                    (isSuccess ? 'Opération réussie' : 'Erreur'),
+                'data': responseData['data'],
+              };
+            } else if (responseData['success'] != null) {
+              return responseData;
+            } else {
+              return {
+                'success': false,
+                'message': 'Format de réponse inattendu',
+                'raw': response.body,
+              };
+            }
+          } else if (responseData is List) {
+            return {'success': true, 'data': responseData};
+          } else {
+            return {
+              'success': false,
+              'message': 'Format de réponse inattendu',
+              'raw': response.body,
+            };
+          }
+        } catch (e) {
+          return {
+            'success': false,
+            'message': 'Réponse du serveur non valide (JSON attendu)',
+            'raw': response.body,
+          };
+        }
+      } else {
+        return {
+          'success': false,
+          'message':
+              'Erreur lors de la récupération des signalements de l\'ouvrier',
+          'raw': response.body,
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Erreur: $e'};
+    }
+  }
+
+  // Créer un nouveau signalement (fichiers obligatoires)
   static Future<Map<String, dynamic>> createSignalement({
     required String titre,
     required String description,
-    required String adresse,
-    required String type,
+    required String code,
+    required String typeService,
     required double latitude,
     required double longitude,
-    required int priorite,
-    List<File>? images,
+    required List<File> images, // Fichiers obligatoires
+    int? priorite,
+    int? serviceId,
   }) async {
     try {
-      // Préparer les données du signalement selon l'API backend
+      print('=== DÉBUT CRÉATION SIGNALEMENT AVEC FICHIERS ===');
+
+      // Préparer les données du signalement
       final signalementData = {
         'titre': titre,
-        'code': adresse, // Le code correspond à l'adresse
+        'code': code,
         'description': description,
-        'typeService': type,
-        'priorite': priorite,
+        'typeService': typeService,
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
-        'serviceId': 1, // Service par défaut
+        'serviceId': serviceId ?? 1,
+        if (priorite != null) 'priorite': priorite,
       };
 
-      // Créer d'abord le signalement sans image (endpoint JSON)
+      print('Données à envoyer: ${jsonEncode(signalementData)}');
+
       final token = await _getJwtToken();
       if (token == null) {
         throw Exception("Utilisateur non connecté");
       }
 
-      final headers = {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json; charset=UTF-8',
-      };
+      // Utiliser le nouvel endpoint addInOne qui gère les fichiers
+      final uri = Uri.parse('$baseUrl/signalements/addInOne');
+      print('URL de la requête: $uri');
 
-      final uri = Uri.parse('$baseUrl/signalements');
-      final response = await http.post(
-        uri,
-        headers: headers,
-        body: jsonEncode(signalementData),
+      var request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+
+      print('Headers de la requête: ${request.headers}');
+
+      // Ajouter les données du signalement comme fichier JSON
+      final jsonBytes = utf8.encode(jsonEncode(signalementData));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'request',
+          jsonBytes,
+          filename: 'signalement.json',
+          contentType: MediaType('application', 'json'),
+        ),
       );
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final responseData = json.decode(response.body);
+      // Ajouter les fichiers (obligatoires)
+      for (int i = 0; i < images.length; i++) {
+        final bytes = await images[i].readAsBytes();
+        final originalName = images[i].path.split('/').last;
+        final extension = originalName.split('.').last.toLowerCase();
 
-        // Si des images sont fournies, les uploader séparément
-        if (images != null && images.isNotEmpty) {
-          final signalementId = responseData['id'];
-          for (int i = 0; i < images.length; i++) {
-            await _uploadImage(signalementId, images[i]);
-          }
+        // Déterminer le type MIME basé sur l'extension
+        String mimeSubtype;
+        switch (extension) {
+          case 'jpg':
+          case 'jpeg':
+            mimeSubtype = 'jpeg';
+            break;
+          case 'png':
+            mimeSubtype = 'png';
+            break;
+          case 'gif':
+            mimeSubtype = 'gif';
+            break;
+          default:
+            mimeSubtype = 'jpeg'; // Par défaut si extension non reconnue
         }
 
-        return {'success': true, 'data': responseData};
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'files',
+            bytes,
+            filename: originalName,
+            contentType: MediaType('image', mimeSubtype),
+          ),
+        );
+      }
+
+      print('Content-Type final: ${request.headers['content-type']}');
+      print('Nombre de fichiers: ${request.files.length}');
+      print('Champs: ${request.fields}');
+      print(
+        'Fichiers: ${request.files.map((f) => '${f.field}: ${f.filename}').toList()}',
+      );
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      print('Code de statut: ${response.statusCode}');
+      print('Corps de la réponse: ${response.body}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (response.body.isEmpty) {
+          print('ERREUR: Réponse vide du serveur');
+          return {
+            'success': false,
+            'message': 'Réponse vide du serveur - erreur probable côté backend',
+          };
+        }
+
+        Map<String, dynamic> result;
+        try {
+          final responseData = json.decode(response.body);
+          if (responseData is Map<String, dynamic>) {
+            // Le backend retourne "error": true/false au lieu de "success"
+            if (responseData['error'] != null) {
+              // Inverser la logique : error: false = succès, error: true = échec
+              final isSuccess = responseData['error'] == false;
+              result = {
+                'success': isSuccess,
+                'message':
+                    isSuccess
+                        ? 'Signalement envoyé avec succès !'
+                        : (responseData['message'] ??
+                            'Erreur lors de l\'envoi'),
+                'data': responseData['data'],
+              };
+            } else if (responseData['success'] != null) {
+              result = responseData;
+            } else {
+              result = {
+                'success': false,
+                'message': 'Format de réponse inattendu',
+                'raw': response.body,
+              };
+            }
+          } else if (responseData is List) {
+            result = {'success': true, 'data': responseData};
+          } else {
+            result = {
+              'success': false,
+              'message': 'Format de réponse inattendu',
+              'raw': response.body,
+            };
+          }
+        } catch (e) {
+          print('ERREUR JSON: $e');
+          print('Corps de la réponse qui cause l\'erreur: "${response.body}"');
+          return {
+            'success': false,
+            'message': 'Erreur de décodage JSON: $e',
+            'raw': response.body,
+          };
+        }
+
+        return result;
       } else {
         final errorResponse = json.decode(response.body);
         return {
@@ -177,43 +380,6 @@ class SignalementService {
     }
   }
 
-  // Méthode privée pour uploader une image
-  static Future<void> _uploadImage(dynamic signalementId, File image) async {
-    try {
-      final token = await _getJwtToken();
-      if (token == null) {
-        throw Exception("Utilisateur non connecté");
-      }
-
-      var request = http.MultipartRequest(
-        'POST',
-        Uri.parse('$baseUrl/fichiers'),
-      );
-
-      request.headers['Authorization'] = 'Bearer $token';
-      request.fields['signalementId'] = signalementId.toString();
-
-      final bytes = await image.readAsBytes();
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          bytes,
-          filename: 'image_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        ),
-      );
-
-      final streamedResponse = await request.send();
-      if (streamedResponse.statusCode != 200 &&
-          streamedResponse.statusCode != 201) {
-        print(
-          'Erreur lors de l\'upload de l\'image: ${streamedResponse.statusCode}',
-        );
-      }
-    } catch (e) {
-      print('Erreur lors de l\'upload de l\'image: $e');
-    }
-  }
-
   // Récupérer un signalement par ID
   static Future<Map<String, dynamic>> getSignalementById(String id) async {
     try {
@@ -223,7 +389,48 @@ class SignalementService {
       );
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        if (response.body.isEmpty) {
+          return {'success': false, 'message': 'Signalement non trouvé'};
+        }
+        try {
+          final responseData = json.decode(response.body);
+          if (responseData is Map<String, dynamic>) {
+            // Le backend retourne "error": true/false au lieu de "success"
+            if (responseData['error'] != null) {
+              final isSuccess = responseData['error'] == false;
+              return {
+                'success': isSuccess,
+                'message':
+                    isSuccess
+                        ? 'Signalement récupéré avec succès'
+                        : (responseData['message'] ?? 'Erreur'),
+                'data': responseData['data'],
+              };
+            } else if (responseData['success'] != null) {
+              return responseData;
+            } else {
+              return {
+                'success': false,
+                'message': 'Format de réponse inattendu',
+                'raw': response.body,
+              };
+            }
+          } else if (responseData is List) {
+            return {'success': true, 'data': responseData};
+          } else {
+            return {
+              'success': false,
+              'message': 'Format de réponse inattendu',
+              'raw': response.body,
+            };
+          }
+        } catch (e) {
+          return {
+            'success': false,
+            'message': 'Réponse du serveur non valide (JSON attendu)',
+            'raw': response.body,
+          };
+        }
       } else {
         return {'success': false, 'message': 'Signalement non trouvé'};
       }
@@ -237,25 +444,41 @@ class SignalementService {
     required String id,
     String? titre,
     String? description,
-    String? adresse,
-    String? type,
+    String? code,
+    String? typeService,
     String? statut,
+    int? priorite,
+    int? serviceId,
   }) async {
     try {
       final body = <String, dynamic>{};
       if (titre != null) body['titre'] = titre;
       if (description != null) body['description'] = description;
-      if (adresse != null) body['code'] = adresse;
-      if (type != null) body['typeService'] = type;
+      if (code != null) body['code'] = code;
+      if (typeService != null) body['typeService'] = typeService;
+      if (priorite != null) body['priorite'] = priorite;
+      if (serviceId != null) body['serviceId'] = serviceId;
 
       final response = await _authenticatedRequest(
-        endpoint: '/signalements/$id',
+        endpoint: '/signalements/update/$id',
         method: 'PUT',
         body: body,
       );
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        final responseData = json.decode(response.body);
+        if (responseData is Map<String, dynamic> &&
+            responseData['success'] != null) {
+          return responseData;
+        } else if (responseData is List) {
+          return {'success': true, 'data': responseData};
+        } else {
+          return {
+            'success': false,
+            'message': 'Format de réponse inattendu',
+            'raw': response.body,
+          };
+        }
       } else {
         final errorResponse = json.decode(response.body);
         return {
@@ -273,7 +496,7 @@ class SignalementService {
   static Future<Map<String, dynamic>> deleteSignalement(String id) async {
     try {
       final response = await _authenticatedRequest(
-        endpoint: '/signalements/$id',
+        endpoint: '/signalements/delete/$id',
         method: 'DELETE',
       );
 
@@ -298,7 +521,48 @@ class SignalementService {
       );
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        if (response.body.isEmpty) {
+          return {'success': true, 'data': []};
+        }
+        try {
+          final responseData = json.decode(response.body);
+          if (responseData is Map<String, dynamic>) {
+            // Le backend retourne "error": true/false au lieu de "success"
+            if (responseData['error'] != null) {
+              final isSuccess = responseData['error'] == false;
+              return {
+                'success': isSuccess,
+                'message':
+                    isSuccess
+                        ? 'Signalements récupérés avec succès'
+                        : (responseData['message'] ?? 'Erreur'),
+                'data': responseData['data'],
+              };
+            } else if (responseData['success'] != null) {
+              return responseData;
+            } else {
+              return {
+                'success': false,
+                'message': 'Format de réponse inattendu',
+                'raw': response.body,
+              };
+            }
+          } else if (responseData is List) {
+            return {'success': true, 'data': responseData};
+          } else {
+            return {
+              'success': false,
+              'message': 'Format de réponse inattendu',
+              'raw': response.body,
+            };
+          }
+        } catch (e) {
+          return {
+            'success': false,
+            'message': 'Réponse du serveur non valide (JSON attendu)',
+            'raw': response.body,
+          };
+        }
       } else {
         return {
           'success': false,
@@ -319,7 +583,89 @@ class SignalementService {
       );
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        final responseData = json.decode(response.body);
+        if (responseData is Map<String, dynamic> &&
+            responseData['success'] != null) {
+          return responseData;
+        } else if (responseData is List) {
+          return {'success': true, 'data': responseData};
+        } else {
+          return {
+            'success': false,
+            'message': 'Format de réponse inattendu',
+            'raw': response.body,
+          };
+        }
+      } else {
+        return {
+          'success': false,
+          'message': 'Erreur lors de la récupération des signalements',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Erreur: $e'};
+    }
+  }
+
+  // Récupérer les signalements par priorité
+  static Future<Map<String, dynamic>> getSignalementsByPriorite(
+    int priorite,
+  ) async {
+    try {
+      final response = await _authenticatedRequest(
+        endpoint: '/signalements/priorite/$priorite',
+        method: 'GET',
+      );
+
+      if (response.statusCode == 200) {
+        final responseData = json.decode(response.body);
+        if (responseData is Map<String, dynamic> &&
+            responseData['success'] != null) {
+          return responseData;
+        } else if (responseData is List) {
+          return {'success': true, 'data': responseData};
+        } else {
+          return {
+            'success': false,
+            'message': 'Format de réponse inattendu',
+            'raw': response.body,
+          };
+        }
+      } else {
+        return {
+          'success': false,
+          'message': 'Erreur lors de la récupération des signalements',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Erreur: $e'};
+    }
+  }
+
+  // Récupérer les signalements par service
+  static Future<Map<String, dynamic>> getSignalementsByService(
+    int serviceId,
+  ) async {
+    try {
+      final response = await _authenticatedRequest(
+        endpoint: '/signalements/service/$serviceId',
+        method: 'GET',
+      );
+
+      if (response.statusCode == 200) {
+        final responseData = json.decode(response.body);
+        if (responseData is Map<String, dynamic> &&
+            responseData['success'] != null) {
+          return responseData;
+        } else if (responseData is List) {
+          return {'success': true, 'data': responseData};
+        } else {
+          return {
+            'success': false,
+            'message': 'Format de réponse inattendu',
+            'raw': response.body,
+          };
+        }
       } else {
         return {
           'success': false,
@@ -348,7 +694,8 @@ class SignalementService {
       final response = await http.patch(uri, headers: headers);
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        final responseData = json.decode(response.body);
+        return {'success': true, 'data': responseData};
       } else {
         final errorResponse = json.decode(response.body);
         return {
@@ -382,7 +729,8 @@ class SignalementService {
       final response = await http.patch(uri, headers: headers);
 
       if (response.statusCode == 200) {
-        return {'success': true, 'data': json.decode(response.body)};
+        final responseData = json.decode(response.body);
+        return {'success': true, 'data': responseData};
       } else {
         final errorResponse = json.decode(response.body);
         return {

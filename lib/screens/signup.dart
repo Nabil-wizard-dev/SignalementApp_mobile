@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'login.dart';
+import '../models/user.dart';
+import 'home_screen.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -137,34 +139,17 @@ class _SignupPageState extends State<SignupPage> {
       if (!mounted) return;
 
       if (result['success']) {
-        // Afficher un message de succès
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text("Compte créé avec succès !"),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+        print(
+          'Données utilisateur reçues après inscription : \n${result['data']}',
         );
-
-        // Rediriger vers la page de connexion
+        final user = User.fromJson(result['data']);
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const LoginPage()),
+          MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
         );
       } else {
-        // Gérer la réponse d'erreur du backend
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? "Erreur lors de l'inscription"),
-            backgroundColor: Colors.red.shade400,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+          SnackBar(content: Text(result['message'] ?? 'Erreur d\'inscription')),
         );
       }
     } catch (e) {

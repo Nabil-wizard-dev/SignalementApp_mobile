@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'dart:io';
 import '../services/signalement_service.dart';
+import '../models/signalement.dart';
 
 class SignalementPage extends StatefulWidget {
   const SignalementPage({super.key});
@@ -18,31 +19,25 @@ class _SignalementPageState extends State<SignalementPage> {
   final _codeController = TextEditingController();
 
   String? _selectedTypeService;
-  String? _selectedPriorite;
   File? _imageFile;
   bool _isSubmitting = false;
   bool _isLoadingLocation = false;
   double? _latitude;
   double? _longitude;
 
-  final List<Map<String, dynamic>> _typeServices = [
-    {
-      'value': 'SERVICE_HYGIENE',
-      'name': 'Service d\'Hygiène',
-      'icon': Icons.cleaning_services,
-    },
-    {
-      'value': 'SERVICE_MUNICIPAL',
-      'name': 'Service Municipal',
-      'icon': Icons.location_city,
-    },
-  ];
-
-  final List<Map<String, dynamic>> _priorites = [
-    {'value': '1', 'name': 'Faible', 'color': Colors.green},
-    {'value': '2', 'name': 'Moyenne', 'color': Colors.orange},
-    {'value': '3', 'name': 'Élevée', 'color': Colors.red},
-  ];
+  final List<Map<String, dynamic>> _typeServices =
+      TypeService.values
+          .map(
+            (type) => {
+              'value': type.value,
+              'name': type.displayName,
+              'icon':
+                  type == TypeService.SERVICE_HYGIENE
+                      ? Icons.cleaning_services
+                      : Icons.location_city,
+            },
+          )
+          .toList();
 
   @override
   void initState() {
@@ -109,6 +104,12 @@ class _SignalementPageState extends State<SignalementPage> {
     }
   }
 
+  void _setFile(File file) {
+    setState(() {
+      _imageFile = file;
+    });
+  }
+
   Future<void> _pickImage() async {
     final image = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -117,9 +118,7 @@ class _SignalementPageState extends State<SignalementPage> {
       imageQuality: 80,
     );
     if (image != null) {
-      setState(() {
-        _imageFile = File(image.path);
-      });
+      _setFile(File(image.path));
     }
   }
 
@@ -131,9 +130,7 @@ class _SignalementPageState extends State<SignalementPage> {
       imageQuality: 80,
     );
     if (photo != null) {
-      setState(() {
-        _imageFile = File(photo.path);
-      });
+      _setFile(File(photo.path));
     }
   }
 
@@ -153,11 +150,16 @@ class _SignalementPageState extends State<SignalementPage> {
     if (_selectedTypeService == null) {
       return _showSnackBar('Sélectionnez un type de service', true);
     }
-    if (_selectedPriorite == null) {
-      return _showSnackBar('Sélectionnez une priorité', true);
-    }
+
     if (_latitude == null || _longitude == null) {
       return _showSnackBar('Localisation requise', true);
+    }
+
+    if (_imageFile == null) {
+      return _showSnackBar(
+        'Une photo est obligatoire pour le signalement',
+        true,
+      );
     }
 
     setState(() => _isSubmitting = true);
@@ -166,16 +168,17 @@ class _SignalementPageState extends State<SignalementPage> {
       final result = await SignalementService.createSignalement(
         titre: _titreController.text.trim(),
         description: _descriptionController.text.trim(),
-        adresse: _codeController.text.trim(),
-        type: _selectedTypeService!,
+        code: _codeController.text.trim(),
+        typeService: _selectedTypeService!,
         latitude: _latitude!,
         longitude: _longitude!,
-        priorite: int.parse(_selectedPriorite ?? '2'),
-        images: _imageFile != null ? [_imageFile!] : null,
+        images: [_imageFile!], // Fichier obligatoire
+        priorite: 1, // Priorité par défaut
+        serviceId: 1, // Service par défaut
       );
 
       if (result['success']) {
-        _showSnackBar('Signalement créé avec succès !');
+        _showSnackBar('Signalement envoyé avec succès !');
         _resetForm();
       } else {
         _showSnackBar(
@@ -194,7 +197,6 @@ class _SignalementPageState extends State<SignalementPage> {
     _formKey.currentState!.reset();
     setState(() {
       _selectedTypeService = null;
-      _selectedPriorite = null;
       _imageFile = null;
       _titreController.clear();
       _descriptionController.clear();
@@ -205,12 +207,6 @@ class _SignalementPageState extends State<SignalementPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nouveau Signalement'),
-        centerTitle: true,
-        backgroundColor: const Color(0xff007BFF),
-        foregroundColor: Colors.white,
-      ),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Padding(
@@ -231,8 +227,6 @@ class _SignalementPageState extends State<SignalementPage> {
                 _buildCodeField(),
                 const SizedBox(height: 20),
                 _buildTypeServiceDropdown(),
-                const SizedBox(height: 20),
-                _buildPrioriteDropdown(),
                 const SizedBox(height: 20),
                 _buildDescriptionField(),
                 const SizedBox(height: 20),
@@ -309,39 +303,6 @@ class _SignalementPageState extends State<SignalementPage> {
       onChanged: (value) => setState(() => _selectedTypeService = value),
       validator:
           (value) => value == null ? 'Sélectionnez un type de service' : null,
-    );
-  }
-
-  Widget _buildPrioriteDropdown() {
-    return DropdownButtonFormField<String>(
-      decoration: _inputDecoration('Priorité'),
-      value: _selectedPriorite,
-      isExpanded: true,
-      icon: const Icon(Icons.arrow_drop_down_circle, color: Color(0xff007BFF)),
-      items:
-          _priorites
-              .map(
-                (priorite) => DropdownMenuItem<String>(
-                  value: priorite['value'],
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: priorite['color'],
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(priorite['name']),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-      onChanged: (value) => setState(() => _selectedPriorite = value),
-      validator: (value) => value == null ? 'Sélectionnez une priorité' : null,
     );
   }
 
@@ -453,9 +414,32 @@ class _SignalementPageState extends State<SignalementPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Photo (optionnel)',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                const Text(
+                  'Photo',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade100,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Obligatoire',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             Row(
@@ -507,7 +491,10 @@ class _SignalementPageState extends State<SignalementPage> {
         Container(
           height: 200,
           width: double.infinity,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.file(_imageFile!, fit: BoxFit.cover),
