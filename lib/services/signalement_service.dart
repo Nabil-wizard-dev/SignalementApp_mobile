@@ -5,7 +5,7 @@ import 'package:http_parser/http_parser.dart';
 import 'auth_service.dart';
 
 class SignalementService {
-  static const String baseUrl = "http://192.168.1.70:8080/api";
+  static const String baseUrl = "http://192.168.1.87:8080/api";
 
   // Méthode pour obtenir le token JWT
   static Future<String?> _getJwtToken() async {
@@ -152,7 +152,7 @@ class SignalementService {
   ) async {
     try {
       final response = await _authenticatedRequest(
-        endpoint: '/signalements/allByOuvrier?id=$ouvrierId',
+        endpoint: '/signalements/allByOuvrier/$ouvrierId',
         method: 'GET',
       );
 

@@ -4,7 +4,7 @@ import '../../services/auth_service.dart';
 import '../models/ouvrier.dart';
 
 class OuvrierService {
-  static const String baseUrl = "http://192.168.1.70:8080/api";
+  static const String baseUrl = "http://192.168.1.87:8080/api";
 
   // Méthode pour obtenir le token JWT
   static Future<String?> _getJwtToken() async {

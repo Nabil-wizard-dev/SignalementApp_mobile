@@ -35,20 +35,7 @@ class NotificationPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.grey[100],
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => const NotificationSettingsSheet(),
-              );
-            },
-          ),
-        ],
-      ),
+
       body: notifications.isEmpty
           ? const Center(
         child: Column(

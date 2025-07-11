@@ -5,7 +5,7 @@ import '../../services/auth_service.dart';
 import '../models/tache.dart';
 
 class TacheService {
-  static const String baseUrl = "http://192.168.1.70:8080/api";
+  static const String baseUrl = "http://192.168.1.87:8080/api";
 
   // Méthode pour obtenir le token JWT
   static Future<String?> _getJwtToken() async {
@@ -37,7 +37,18 @@ class TacheService {
           return [];
         }
 
-        return tachesData.map((json) => Tache.fromJson(json)).toList();
+        // Filtrer les tâches assignées à l'ouvrier
+        final filtered = tachesData.where((json) {
+          // On suppose que le champ ouvrierId ou ouvrier['id'] existe dans la tâche
+          if (json['ouvrierId'] != null) {
+            return json['ouvrierId'].toString() == ouvrierId.toString();
+          } else if (json['ouvrier'] != null && json['ouvrier']['trackingId'] != null) {
+            return json['ouvrier']['trackingId'].toString() == ouvrierId.toString();
+          }
+          return false;
+        }).toList();
+
+        return filtered.map((json) => Tache.fromJson(json)).toList();
       } else {
         print('Erreur lors de la récupération des tâches: ${response.statusCode}');
         return [];

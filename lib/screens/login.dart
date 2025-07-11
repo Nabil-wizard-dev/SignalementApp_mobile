@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:ppe_mobile/screens/signup.dart';
+import '../ouvrier/home_ouvrier.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
 import '../models/user.dart';
@@ -54,14 +55,21 @@ class _LoginPageState extends State<LoginPage> {
                 MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
               );
             } else if (user.role == 'OUVRIER') {
+              if (user.trackingId == null || user.trackingId!.isEmpty) {
+                print('❌ trackingId manquant pour l\'ouvrier !');
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Erreur : Impossible d\'accéder à l\'espace ouvrier, trackingId manquant. Contactez l\'administrateur.'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
               print('🔧 Redirection vers l\'écran ouvrier');
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder:
-                      (_) => OuvrierHomeScreen(
-                        ouvrierId: user.trackingId ?? user.email,
-                      ),
+                  builder: (_) => HomeOuvrierScreen(user: user),
                 ),
               );
             } else {
@@ -74,45 +82,25 @@ class _LoginPageState extends State<LoginPage> {
               );
             }
           } else {
-            // Fallback avec les données de base
-            final userData = result['data'] as Map<String, dynamic>;
-            final user = User.fromJson(userData);
-
-            if (user.role == 'CITOYEN') {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
-              );
-            } else if (user.role == 'OUVRIER') {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => OuvrierHomeScreen(ouvrierId: user.email),
-                ),
-              );
-            }
+            // Erreur : impossible de récupérer les infos utilisateur complètes
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Erreur : impossible de récupérer les informations complètes de l\'utilisateur. Veuillez réessayer.'),
+                backgroundColor: Colors.red,
+              ),
+            );
           }
         } catch (e) {
           print(
             '❌ Erreur lors de la récupération des informations utilisateur : $e',
           );
-          // Fallback avec les données de base
-          final userData = result['data'] as Map<String, dynamic>;
-          final user = User.fromJson(userData);
-
-          if (user.role == 'CITOYEN') {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
-            );
-          } else if (user.role == 'OUVRIER') {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OuvrierHomeScreen(ouvrierId: user.email),
-              ),
-            );
-          }
+          // Erreur : impossible de récupérer les infos utilisateur complètes
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erreur : impossible de récupérer les informations complètes de l\'utilisateur. Veuillez réessayer.'),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

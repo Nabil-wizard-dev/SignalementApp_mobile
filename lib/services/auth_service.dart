@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
-  static const String baseUrl = "http://192.168.1.70:8080/api/auth";
+  static const String baseUrl = "http://192.168.1.87:8080/api/auth";
   static const String _tokenKey = 'jwt_token';
   static const String _userKey = 'user_data';
 
@@ -342,7 +342,7 @@ class AuthService {
       }
 
       final response = await http.get(
-        Uri.parse('http://192.168.1.70:8080/api/auth/me'),
+        Uri.parse('http://192.168.1.87:8080/api/auth/me'),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
@@ -377,7 +377,7 @@ class AuthService {
       }
 
       final response = await http.get(
-        Uri.parse('http://192.168.1.70:8080/api/auth/me/ouvrier'),
+        Uri.parse('http://192.168.1.87:8080/api/auth/me/ouvrier'),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',

@@ -2,10 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:ppe_mobile/ouvrier/screens/taches_list.dart';
 import '../../services/auth_service.dart';
 import '../../models/user.dart';
+import '../ouvrier/screens/notifications.dart';
+import '../ouvrier/screens/profil.dart';
 
-class HomeOuvrierScreen extends StatelessWidget {
+class HomeOuvrierScreen extends StatefulWidget {
   final User user;
   const HomeOuvrierScreen({Key? key, required this.user}) : super(key: key);
+
+  @override
+  State<HomeOuvrierScreen> createState() => _HomeOuvrierScreenState();
+}
+
+class _HomeOuvrierScreenState extends State<HomeOuvrierScreen> {
+  int _selectedIndex = 0;
+
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      TachesListScreen(user: widget.user),
+      OuvrierNotificationsScreen(user: widget.user),
+      OuvrierProfilScreen(user: widget.user),
+    ];
+  }
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,25 +49,21 @@ class HomeOuvrierScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('Bienvenue, Ouvrier !'),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TachesListScreen(user: user, ouvrierId: '',),
-                  ),
-                );
-              },
-              child: const Text('Voir mes tâches'),
-            ),
-          ],
-        ),
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: _onItemTapped,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.assignment),
+            label: 'Tâches',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.notifications),
+            label: 'Notifications',
+          ),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
+        ],
       ),
     );
   }

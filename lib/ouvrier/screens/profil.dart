@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import '../models/ouvrier.dart';
 import '../services/ouvrier_service.dart';
 import '../../services/auth_service.dart';
+import '../../models/user.dart';
 
 class OuvrierProfilScreen extends StatefulWidget {
-  final String ouvrierId;
-  const OuvrierProfilScreen({required this.ouvrierId, super.key});
+  final User user;
+  const OuvrierProfilScreen({required this.user, super.key});
 
   @override
   State<OuvrierProfilScreen> createState() => _OuvrierProfilScreenState();
@@ -23,7 +24,7 @@ class _OuvrierProfilScreenState extends State<OuvrierProfilScreen> {
 
   Future<void> _loadOuvrierData() async {
     try {
-      final ouvrierData = await OuvrierService.getOuvrierById(widget.ouvrierId);
+      final ouvrierData = await OuvrierService.getOuvrierById(widget.user.trackingId ?? widget.user.email);
       if (ouvrierData != null) {
         setState(() {
           ouvrier = ouvrierData;
@@ -49,11 +50,7 @@ class _OuvrierProfilScreenState extends State<OuvrierProfilScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mon Profil'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
+
       body:
           isLoading
               ? const Center(child: CircularProgressIndicator())

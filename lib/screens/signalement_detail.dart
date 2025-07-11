@@ -129,12 +129,7 @@ class _SignalementDetailPageState extends State<SignalementDetailPage> {
         centerTitle: true,
         backgroundColor: const Color(0xff007BFF),
         foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadSignalementDetail,
-          ),
-        ],
+
       ),
       body:
           _isLoading
@@ -277,8 +272,15 @@ class _SignalementDetailPageState extends State<SignalementDetailPage> {
               'Date de création',
               _formatDate(_signalement!['dateCreation']),
             ),
-            if (_signalement!['trackingId'] != null)
-              _buildInfoRow('ID de suivi', _signalement!['trackingId']),
+            _buildInfoRow(
+              'prise en charge',
+              'oui/non '
+            ),
+            _buildInfoRow(
+                'suivie',
+                'pourcentage '
+            ),
+
           ],
         ),
       ),
